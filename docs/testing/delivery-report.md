@@ -40,7 +40,7 @@ JaCoCo counts from the Java 25 run are shown below. The domain gate is 85% lines
 
 The application figure includes unexercised defensive error paths and some alternative guard results. These percentages describe observed coverage under the suite. The [workflow](../../.github/workflows/verify.yaml) is configured for GitHub Actions. Remote CI status is NOT RUN.
 
-OpenAPI validation passed with `swagger-cli validate docs/openapi.yaml`. Mermaid CLI 11.12.0 rendered all six [README diagrams](../../README.md#architecture). The two code images were rendered from the corresponding Java source and checked visually. [Quick start](../../README.md#quick-start), [test harness](../../tests/README.md), [ADRs](../adr), and [manual evidence](manual-verification.md) provide reproduction steps.
+OpenAPI validation passed with `swagger-cli validate docs/openapi.yaml`. Mermaid CLI 11.12.0 rendered all six [README diagrams](../../README.md#architecture). Both code screenshots were captured in IntelliJ IDEA and cropped to the editor. [Quick start](../../README.md#quick-start), [test harness](../../tests/README.md), [ADRs](../adr), and [manual evidence](manual-verification.md) provide reproduction steps.
 
 ### Issues found during verification
 
