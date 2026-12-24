@@ -1,0 +1,5 @@
+.git
+target
+test-reports
+.env
+__pycache__

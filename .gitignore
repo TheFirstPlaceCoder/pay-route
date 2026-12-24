@@ -1,0 +1,9 @@
+/target/
+/test-reports/
+.env
+.ide*/
+.idea/
+.vscode/
+*.iml
+*.log
+__pycache__/

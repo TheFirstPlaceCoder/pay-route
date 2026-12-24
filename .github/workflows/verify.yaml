@@ -1,0 +1,45 @@
+name: Verify
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['21', '25']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - run: sh scripts/verify.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: test-reports-java-${{ matrix.java }}
+          path: test-reports/host/
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: python3 scripts/sandbox.py init
+      - run: |
+          set -o pipefail
+          mkdir -p test-reports/container
+          docker compose -f compose.test.yaml up --build --exit-code-from verify 2>&1 | tee test-reports/container/compose-build-run.log
+      - if: always()
+        run: |
+          mkdir -p test-reports/container
+          docker compose -f compose.test.yaml logs --no-color > test-reports/container/compose.log
+          docker compose -f compose.test.yaml down --volumes
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: test-reports-container
+          path: test-reports/container/

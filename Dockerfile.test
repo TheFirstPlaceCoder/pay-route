@@ -1,0 +1,10 @@
+FROM maven:3.9.11-eclipse-temurin-21
+WORKDIR /src
+COPY pom.xml mvnw ./
+COPY .mvn .mvn
+COPY config config
+COPY src src
+COPY scripts/verify.sh scripts/verify.sh
+RUN sh ./mvnw -B -DskipTests test-compile
+ENV PAYROUTE_REPORT_DIR=/reports
+ENTRYPOINT ["sh", "./scripts/verify.sh"]

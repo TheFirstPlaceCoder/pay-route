@@ -1,0 +1,111 @@
+name: pay-route
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: payroute
+      POSTGRES_USER: payroute
+      POSTGRES_PASSWORD: ${PAYROUTE_DB_PASSWORD:?Run the sandbox setup command}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U payroute -d payroute"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  kafka:
+    stop_grace_period: 35s
+    image: apache/kafka:4.0.2
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD, bash, -ec, "exec 3<>/dev/tcp/127.0.0.1/9092"]
+      interval: 4s
+      timeout: 4s
+      start_period: 10s
+      retries: 30
+  northpay:
+    stop_grace_period: 35s
+    image: pay-route-sandbox:0.1.0
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: simulator,dev
+      PAYROUTE_SIM_PROVIDER: northpay
+      PAYROUTE_SIM_DATA: /ledger/north.json
+      PAYROUTE_SIM_CONTROL_KEY: ${PAYROUTE_SIM_CONTROL_KEY:?Run the sandbox setup command}
+      PAYROUTE_SIM_SECRET: ${PAYROUTE_NORTH_SECRET:?Run the sandbox setup command}
+      PAYROUTE_SIM_LATENCY_MS: ${PAYROUTE_SIM_LATENCY_MS:-15}
+    ports:
+      - "127.0.0.1:${PAYROUTE_NORTH_PORT:-28081}:8080"
+    volumes:
+      - north-data:/ledger
+    healthcheck: &app-health
+      test: [CMD, bash, -ec, 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /actuator/health/readiness HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ "$$status" == *" 200 "* ]]']
+      interval: 3s
+      timeout: 3s
+      retries: 35
+  riverpay:
+    stop_grace_period: 35s
+    image: pay-route-sandbox:0.1.0
+    environment:
+      SPRING_PROFILES_ACTIVE: simulator,dev
+      PAYROUTE_SIM_PROVIDER: riverpay
+      PAYROUTE_SIM_DATA: /ledger/river.json
+      PAYROUTE_SIM_CONTROL_KEY: ${PAYROUTE_SIM_CONTROL_KEY:?Run the sandbox setup command}
+      PAYROUTE_SIM_SECRET: ${PAYROUTE_RIVER_SECRET:?Run the sandbox setup command}
+      PAYROUTE_SIM_LATENCY_MS: ${PAYROUTE_SIM_LATENCY_MS:-15}
+    ports:
+      - "127.0.0.1:${PAYROUTE_RIVER_PORT:-28082}:8080"
+    volumes:
+      - river-data:/ledger
+    depends_on:
+      northpay:
+        condition: service_started
+    healthcheck: *app-health
+  gateway:
+    stop_grace_period: 35s
+    image: pay-route-sandbox:0.1.0
+    environment:
+      PAYROUTE_JDBC_URL: jdbc:postgresql://postgres:5432/payroute
+      PAYROUTE_DB_PASSWORD: ${PAYROUTE_DB_PASSWORD:?Run the sandbox setup command}
+      PAYROUTE_KAFKA: kafka:9092
+      PAYROUTE_NORTH_URL: http://northpay:8080
+      PAYROUTE_RIVER_URL: http://riverpay:8080
+      PAYROUTE_DEMO_KEY: ${PAYROUTE_DEMO_KEY:?Run the sandbox setup command}
+      PAYROUTE_SECOND_KEY: ${PAYROUTE_SECOND_KEY:?Run the sandbox setup command}
+      PAYROUTE_ADMIN_KEY: ${PAYROUTE_ADMIN_KEY:?Run the sandbox setup command}
+      PAYROUTE_NORTH_SECRET: ${PAYROUTE_NORTH_SECRET:?Run the sandbox setup command}
+      PAYROUTE_RIVER_SECRET: ${PAYROUTE_RIVER_SECRET:?Run the sandbox setup command}
+    ports:
+      - "127.0.0.1:${PAYROUTE_GATEWAY_PORT:-28080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      northpay:
+        condition: service_healthy
+      riverpay:
+        condition: service_healthy
+    healthcheck: *app-health
+volumes:
+  postgres-data:
+  kafka-data:
+  north-data:
+  river-data:

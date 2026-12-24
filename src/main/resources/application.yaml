@@ -1,0 +1,102 @@
+spring:
+  application:
+    name: pay-route
+  datasource:
+    url: ${PAYROUTE_JDBC_URL:jdbc:postgresql://localhost:25432/payroute}
+    username: ${PAYROUTE_DB_USER:payroute}
+    password: ${PAYROUTE_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 16
+      connection-timeout: 3000
+  kafka:
+    bootstrap-servers: ${PAYROUTE_KAFKA:localhost:29092}
+    producer:
+      acks: all
+      properties:
+        delivery.timeout.ms: 4000
+        request.timeout.ms: 2000
+        max.block.ms: 2000
+        linger.ms: 0
+    consumer:
+      group-id: pay-route-audit-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+    admin:
+      fail-fast: false
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  task:
+    scheduling:
+      pool:
+        size: 3
+      shutdown:
+        await-termination: true
+        await-termination-period: 15s
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  max-http-request-header-size: 8KB
+  tomcat:
+    threads:
+      max: 100
+    connection-timeout: 5s
+    max-swallow-size: 64KB
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+logging:
+  structured:
+    format:
+      console: ecs
+payroute:
+  north-url: ${PAYROUTE_NORTH_URL:http://localhost:28081}
+  river-url: ${PAYROUTE_RIVER_URL:http://localhost:28082}
+  demo-credential: ${PAYROUTE_DEMO_KEY}
+  second-credential: ${PAYROUTE_SECOND_KEY}
+  admin-credential: ${PAYROUTE_ADMIN_KEY}
+  north-secret: ${PAYROUTE_NORTH_SECRET}
+  river-secret: ${PAYROUTE_RIVER_SECRET}
+  north-lookup-enabled: true
+  worker-enabled: true
+  lease-ms: 10000
+  retry-ms: 500
+  max-lookups: 7
+  http-timeout-ms: 650
+---
+spring:
+  config:
+    activate:
+      on-profile: simulator
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState
+simulator:
+  provider: ${PAYROUTE_SIM_PROVIDER:northpay}
+  data-file: ${PAYROUTE_SIM_DATA:./target/simulator-ledger.json}
+  control-key: ${PAYROUTE_SIM_CONTROL_KEY:}
+  secret: ${PAYROUTE_SIM_SECRET:}
+  latency-ms: ${PAYROUTE_SIM_LATENCY_MS:0}
+  fault-delay-ms: ${PAYROUTE_SIM_FAULT_DELAY_MS:1800}
